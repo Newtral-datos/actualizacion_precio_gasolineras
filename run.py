@@ -11,7 +11,7 @@ from urllib3.util.retry import Retry
 
 RUTA_BASE = Path("data")        # mapa de estaciones (mbtiles/stats)
 RUTA_MAPA = Path("datos_mapa")  # mapas provinciales que lee Datawrapper
-URL = "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/"
+URL = "https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/"
 ZONA = ZoneInfo("Europe/Madrid")  # GitHub trabaja en hora UTC; así las fechas salen en hora española
 
 COL_PROVINCIA = "Provincia"

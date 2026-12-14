@@ -13,7 +13,7 @@ import certifi, requests, pandas as pd
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-URL_HIST = ("https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/"
+URL_HIST = ("https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/"
             "PreciosCarburantes/EstacionesTerrestresHist/{fecha}")
 FECHA_INICIO = date(2021, 1, 1)
 RUTA_CSV = Path("datos_grafico") / "evolucion_precios.csv"

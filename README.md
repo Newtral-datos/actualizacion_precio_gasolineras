@@ -11,7 +11,7 @@ GitHub Actions ejecuta `run.py` cada mañana (ver [Actualización automática](#
 
 ## Cómo funciona
 
-1. **Descarga.** `run.py` pide el listado completo de estaciones de servicio a la [API REST de carburantes del Ministerio](https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/), una sola vez.
+1. **Descarga.** `run.py` pide el listado completo de estaciones de servicio a la [API REST de carburantes del Ministerio](https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/), una sola vez.
 2. **Comprobación.** Si faltan las columnas de provincia o de precio, o la respuesta llega vacía, el script se detiene con un error en vez de publicar datos incorrectos.
 3. **Limpieza.** Convierte los precios a números (la API usa coma decimal) y normaliza el código INE de la provincia a dos cifras.
 4. **Geometrías.** Con las estaciones que tienen coordenadas válidas genera el GeoJSON, el MBTiles (Tippecanoe) y el `stats.json` con los cuantiles para la leyenda del mapa.
