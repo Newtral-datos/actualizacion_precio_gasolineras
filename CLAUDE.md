@@ -4,12 +4,11 @@ Cómo funciona el proyecto está en [`README.md`](README.md) y el despliegue en 
 [`deploy/README.md`](deploy/README.md). Aquí solo va lo que está a medias y el contexto
 que no se deduce leyendo el código.
 
-## Estado a 29 de diciembre de 2026
+## Estado a 29 de diciembre de 2026 (despliegue terminado)
 
-En marcha una migración: el mapa de estaciones deja de publicarse en `gh-pages` y pasa a
-servirse desde un VPS, que además se encarga de la actualización diaria completa en lugar
-de GitHub Actions. Los ficheros del VPS ya están escritos en `deploy/`, pero **todavía no
-se ha tocado nada en el servidor**.
+La actualización diaria ya no la hace GitHub Actions, sino un VPS de Miguel (Debian 12
+bookworm amd64, con `bookworm-backports`). El workflow `daily.yml` está desactivado desde
+la pestaña Actions, no borrado.
 
 **El objetivo, fijado por Miguel el 29 de diciembre, es: el VPS ejecuta, GitHub sirve.**
 Llegó ahí después de considerar la independencia total y descartarla de momento, porque
@@ -39,26 +38,40 @@ dominio propio se pueden volver a poner absolutas.
 
 ## Pendientes, en orden
 
-1. **Seguir `deploy/README.md`** por SSH: pasos 3, 4, 5, 6, saltando el 7 (Nginx), luego
-   10, 8 y 9 en ese orden. Él ejecuta los comandos; no tengo acceso al servidor. Hechos:
-   pasos 1 y 2. Antes del 3 quedó en crearse un usuario propio con `sudo` y cerrar
-   `PermitRootLogin`, para no seguir trabajando como root.
-2. **Conseguir el token de Datawrapper** (paso 6). Es el único fallo silencioso del
-   sistema: si falta, el script avisa y sigue, y los gráficos no se rompen al día
-   siguiente sino que se congelan a los 30 días, cuando caduca el plazo de republicación.
-3. **Comprobar dos o tres días** que el timer se dispara y que `gh-pages` se reescribe.
-4. **Nada más.** El dominio, Nginx y el corte con GitHub dejan de ser pendientes: pasan a
-   «Servir el mapa desde el VPS (más adelante)» en `deploy/README.md`.
+**El despliegue está terminado.** Los nueve pasos de `deploy/README.md` se completaron el
+29 de diciembre de 2026, saltando el 7 (Nginx, innecesario mientras sirva GitHub Pages).
+La primera ejecución por systemd fue a las 17:04 y tardó 22 segundos; el timer quedó
+activo y dispara entre las 07:00 y las 07:10 (`RandomizedDelaySec=10min`).
+
+Queda:
+
+1. **Repasar el VPS buscando basura** de la instalación. Quedó acordado para el 30 de
+   diciembre. Sitios donde mirar: `/tmp/pmtiles.tar.gz`, los `sitio.XXXXXX` que el script
+   crea en `/var/lib/gasolineras` (los borra con `trap`, pero una ejecución matada puede
+   dejar alguno), y los paquetes instalados y no usados.
+2. **Vigilar dos o tres días** que el timer se dispara y que `gh-pages` se reescribe.
+3. **Confirmar los permisos del token** de Datawrapper. El mensaje de error de
+   `publicar_datawrapper.py:44` menciona `chart:read`, `chart:write` y `theme:read`, pero
+   el script solo hace `POST /charts/{id}/publish`: `chart:read` sobra seguro. Hay una
+   pregunta abierta a Miguel en un comentario del documento de resumen.
+4. **Dejar de entrar como root** en el VPS. Se le pasaron los comandos el 29 de diciembre
+   (usuario propio con `sudo`, `PermitRootLogin no`) y no los ejecutó. No bloquea nada.
+
+El dominio, Nginx y el corte total con GitHub ya no son pendientes: pasan a «Servir el
+mapa desde el VPS (más adelante)» en `deploy/README.md`.
+
+Documento de resumen para Miguel:
+https://claude.ai/artifact/PKYz214aJkfQrZX5em42HW
 
 ## Datos que hacen falta y no tengo
 
-- La IP del VPS. Ya sé que es **Debian 12 (bookworm) amd64, con `bookworm-backports`
-  habilitado** (de ahí salió `tippecanoe`) y que Miguel entraba como root; el 29 de
-  diciembre se le pasaron los comandos para crear un usuario propio con `sudo` y cerrar
-  `PermitRootLogin`.
-- El token de Datawrapper. El que está en el secret `DATAWRAPPER_TOKEN_GASOLINERAS` de
-  GitHub **no se puede volver a leer**; si no lo tiene apuntado, hay que generar uno nuevo
-  en Datawrapper con los permisos `chart:read`, `chart:write` y `theme:read`.
+- La IP del VPS. Nunca me la ha dado y no ha hecho falta: él ejecuta todos los comandos.
+- Los permisos exactos del token de Datawrapper que generó el 29 de diciembre. Funciona,
+  pero no sé con qué combinación (ver pendiente 3).
+
+Datos del servidor que sí tengo: 7,7 GB de RAM, 237 GB de disco, Python 3.11.2, git
+2.39.5, `tippecanoe` 2.52.0, `pmtiles` 1.31.2, zona horaria `Europe/Madrid`. La clave de
+despliegue en GitHub es la número `174891476`, con permiso de escritura.
 
 ## Cosas que ya han dado problemas
 
