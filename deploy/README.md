@@ -1,8 +1,13 @@
 # Despliegue en un VPS
 
 Guía para montar en un VPS todo lo que antes hacía GitHub Actions: la descarga diaria
-del Ministerio, el commit de los CSV que lee Datawrapper y el mapa de estaciones, que
-pasa de publicarse en `gh-pages` a servirse con Nginx desde el propio servidor.
+del Ministerio, el commit de los CSV que lee Datawrapper y la publicación del mapa de
+estaciones.
+
+**Lo que cambia es quién ejecuta, no dónde se publica.** El mapa se sigue sirviendo
+desde GitHub Pages, que da la URL y el HTTPS hechos, y los gráficos de Datawrapper
+siguen leyendo los CSV desde `main`. GitHub deja de *ejecutar* (Actions apagado) y pasa
+a ser solo el sitio donde el VPS deja los ficheros.
 
 Pensada para **Ubuntu 22.04 / 24.04 o Debian 12**. Todos los comandos se ejecutan
 conectado por SSH al VPS.
@@ -18,13 +23,17 @@ conectado por SSH al VPS.
         ┌────────────────────┼────────────────────┐
         ▼                    ▼                    ▼
     run.py             git push main      pmtiles convert
- (API Ministerio)   (datos_mapa/ y         + copia a /var/www/mapa
-                     datos_grafico/)              │
-                             │                    ▼
-                             ▼                 Nginx :80
-                      Datawrapper lee       (mapa de estaciones)
-                      los CSV por URL
+ (API Ministerio)   (datos_mapa/ y        + push a gh-pages
+                     datos_grafico/)       (rama huérfana)
+                             │                    │
+                             ▼                    ▼
+                      Datawrapper lee       GitHub Pages
+                      los CSV por URL     (mapa de estaciones)
 ```
+
+Nginx y `/var/www/mapa` son **opcionales** (paso 7): no hacen falta mientras el mapa se
+sirva desde GitHub Pages. Están en la guía porque dejan el servidor listo para el día que
+haya dominio propio, y porque el script copia ahí también si la carpeta existe.
 
 Piezas de este directorio:
 
@@ -140,7 +149,12 @@ printf 'DATAWRAPPER_TOKEN_GASOLINERAS=%s\n' 'PEGA_AQUI_EL_TOKEN' | sudo tee /etc
 sudo chmod 600 /etc/default/gasolineras
 ```
 
-## 7. Nginx
+## 7. Nginx (opcional)
+
+> Sáltate este paso si el mapa se sirve desde GitHub Pages, que es la situación actual.
+> Solo hace falta cuando quieras servirlo desde el propio VPS, y para eso necesitas antes
+> un dominio (ver «Servir el mapa desde el VPS» al final).
+
 
 ```bash
 sudo cp /opt/gasolineras/repo/deploy/nginx-mapa.conf /etc/nginx/sites-available/mapa
@@ -161,9 +175,22 @@ sudo ufw allow 'Nginx Full' && sudo ufw allow OpenSSH
 sudo -u gasolineras /opt/gasolineras/repo/deploy/actualizar.sh
 ```
 
-Tarda unos minutos (la descarga del Ministerio y Tippecanoe son lo lento). Al terminar,
-`/var/www/mapa` debe contener `estaciones.pmtiles`, `stats.json`, `index.html`,
-`styles.css` y `app.js`, y el mapa debe verse en `http://IP_DEL_VPS`.
+Tarda unos minutos (la descarga del Ministerio y Tippecanoe son lo lento). Al terminar
+debe haber pasado esto:
+
+1. Un commit nuevo en `main` con los datos del día, visible en GitHub.
+2. La rama `gh-pages` reescrita con un solo commit, `Mapa actualizado AAAA-MM-DD`, que
+   contiene `estaciones.pmtiles`, `stats.json`, `index.html`, `styles.css` y `app.js`.
+3. El mapa actualizado en la URL de GitHub Pages de siempre, en un par de minutos (Pages
+   tarda un poco en publicar después del push).
+
+**Antes de lanzarlo, apaga el workflow de Actions** (paso 10) o comprueba que no se vaya a
+ejecutar a la vez. Los dos publican en `gh-pages` con un push forzado, así que si
+coinciden, el último en terminar pisa al otro. No rompe nada permanente —a la mañana
+siguiente se regenera—, pero puede dejar el mapa con los datos de la ejecución perdedora.
+
+Si algo falla a mitad, el mapa anterior sigue publicado: el push a `gh-pages` es lo último
+y solo ocurre si la conversión ha ido bien.
 
 ## 9. Timer diario
 
@@ -202,20 +229,31 @@ una ruta nueva: hay que añadirla a `ReadWritePaths` en lugar de quitar `Protect
 
 ## 10. Apagar GitHub Actions
 
-Una vez el VPS funcione dos o tres días seguidos, para que no se dupliquen los commits:
-repositorio → **Actions** → *Build and Publish PMTiles + Site* → menú `···` →
-**Disable workflow**. El archivo se queda en el repositorio por si hay que volver atrás.
+**Esto va antes de la primera ejecución del paso 8, no después.** Los dos sistemas
+publican en `gh-pages` con un push forzado y los dos commitean datos en `main`, así que
+dejarlos conviviendo no es una red de seguridad: es una carrera por ver quién escribe
+último.
 
-## Independencia total de GitHub
+Repositorio → **Actions** → *Build and Publish PMTiles + Site* → menú `···` →
+**Disable workflow**.
 
-El objetivo es que el repositorio de GitHub se pueda borrar. Hoy no se puede: los tres
-gráficos de Datawrapper descargan sus CSV de
-`raw.githubusercontent.com/.../main/datos_mapa/...`, y `actualizar.sh` hace `pull` y
-`push` contra `main`. El orden importa, porque cada fase quita una dependencia:
+La vuelta atrás no se pierde: el workflow sigue en el repositorio y se reactiva con
+**Enable workflow** en un clic. Y como tiene `workflow_dispatch`, se puede lanzar a mano
+desde *Run workflow* el día que el VPS falle y haga falta actualizar sin él.
 
-1. **Despliegue completo** (pasos 1 a 9). GitHub sigue siendo la fuente de los gráficos.
-2. **Dominio y HTTPS** (sección siguiente). Requisito previo: Datawrapper tiene que
-   descargar los datos de una URL estable; una IP sin HTTPS no lo es.
+## Servir el mapa desde el VPS (más adelante)
+
+El estado actual —VPS ejecutando, GitHub sirviendo— no necesita nada de esto. Queda
+documentado para el día que se quiera cortar del todo con GitHub, que exige antes un
+dominio propio.
+
+Lo que ata hoy el proyecto a GitHub son dos cosas: los tres gráficos de Datawrapper
+descargan sus CSV de `raw.githubusercontent.com/.../main/datos_mapa/...`, y GitHub Pages
+es quien sirve el mapa. El orden importa, porque cada fase quita una dependencia:
+
+1. **Dominio y HTTPS** (sección siguiente). Requisito previo de todo lo demás: Datawrapper
+   tiene que descargar los datos de una URL estable, y una IP sin HTTPS no lo es.
+2. **Montar Nginx** (paso 7, que ahora está marcado como opcional).
 3. **Repuntar los tres gráficos.** En Datawrapper, cada gráfico → *Add data* → *Link
    external dataset*, cambiando la URL de GitHub por la del VPS:
 
@@ -227,12 +265,14 @@ gráficos de Datawrapper descargan sus CSV de
 
    Los metadatos van en la misma carpeta (`metadata_evolucion.json`,
    `metadata_gasolina.json`, `metadata_gasoleo.json`).
-4. **Comprobar durante unos días** que los gráficos se actualizan tirando del VPS, con el
-   repositorio todavía en pie por si hay que volver atrás.
-5. **Quitar el `git pull` y el `git push`** de `actualizar.sh`.
-6. **Borrar el repositorio**, y solo entonces.
+4. **Cambiar el `index.html` embebido** en los artículos a la URL nueva del VPS.
+5. **Comprobar durante unos días** que los gráficos y el mapa se actualizan tirando del
+   VPS, con el repositorio todavía en pie por si hay que volver atrás.
+6. **Quitar de `actualizar.sh`** el `git pull`, el `git push` a `main` y el bloque 4b de
+   publicación en `gh-pages`.
+7. **Borrar el repositorio**, y solo entonces.
 
-Antes del paso 6 hay que resolver una cosa: el repositorio es la única copia del código y
+Antes del paso 7 hay que resolver una cosa: el repositorio es la única copia del código y
 del histórico de precios desde 2021 que vive fuera del servidor. Sin él, el `git` local de
 `/opt/gasolineras/repo` conserva el historial, pero un fallo del disco se lo lleva todo.
 Conviene una copia periódica de `/opt/gasolineras/repo` y `/var/lib/gasolineras` fuera del
@@ -263,6 +303,7 @@ dominio.
 | Qué | Comando |
 |---|---|
 | Ver la última ejecución | `journalctl -u gasolineras.service -n 50` |
+| Ver qué se publicó en el mapa | `git -C /opt/gasolineras/repo ls-remote origin gh-pages` |
 | Ver si el timer está activo | `systemctl list-timers gasolineras.timer` |
 | Ejecutar ahora | `sudo systemctl start gasolineras.service` |
 | Espacio ocupado | `du -sh /opt/gasolineras /var/lib/gasolineras /var/www/mapa` |

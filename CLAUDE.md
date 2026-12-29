@@ -11,16 +11,26 @@ servirse desde un VPS, que además se encarga de la actualización diaria comple
 de GitHub Actions. Los ficheros del VPS ya están escritos en `deploy/`, pero **todavía no
 se ha tocado nada en el servidor**.
 
-El objetivo que fijó Miguel el 29 de diciembre es **independencia total: borrar el
-repositorio de GitHub** y que todo viva en el VPS. Eso es más que apagar Actions, porque
-los tres gráficos de Datawrapper descargan sus CSV de `raw.githubusercontent.com`
-(`README.md:68`) y `actualizar.sh` hace `pull` y `push` contra `main`. El orden de fases
-está en la sección «Independencia total de GitHub» de `deploy/README.md`; la clave es que
-**el dominio con HTTPS pasa a ser requisito previo**, no un extra: Datawrapper necesita
-una URL estable de la que descargar, y `http://IP` no lo es.
+**El objetivo, fijado por Miguel el 29 de diciembre, es: el VPS ejecuta, GitHub sirve.**
+Llegó ahí después de considerar la independencia total y descartarla de momento, porque
+exige un dominio propio y el registro DNS depende de terceros. Así que:
 
-Mientras tanto el VPS sigue necesitando permiso de escritura en el repositorio, porque
-hasta la fase 5 los gráficos siguen leyendo de `main`.
+- El VPS hace la actualización diaria entera por systemd timer.
+- El mapa se sigue publicando en `gh-pages` y lo sirve **GitHub Pages**, que da la URL y
+  el HTTPS hechos. Lo único que cambia es que el push lo hace el VPS, no Actions.
+- Datawrapper sigue leyendo los CSV desde `main`, sin tocar nada.
+- Actions se apaga, y **se apaga antes de la primera ejecución del VPS**, no después: los
+  dos hacen push forzado a `gh-pages`, así que convivir no es una red de seguridad sino
+  una carrera. La vuelta atrás es reactivar el workflow, que sigue en el repositorio y
+  tiene `workflow_dispatch`.
+- Nginx y `/var/www/mapa` quedan como **opcionales** (paso 7). No hacen falta ahora; el
+  script copia ahí también si la carpeta existe.
+
+Por tanto el VPS necesita permiso de escritura en el repositorio para las dos ramas:
+`main` (datos) y `gh-pages` (mapa).
+
+El corte total con GitHub queda documentado en «Servir el mapa desde el VPS (más
+adelante)» de `deploy/README.md`, por si se retoma.
 
 Ya hecho: los datos hasta el 29 de diciembre y `deploy/` están en `main`, y las dos URL
 del principio de `app.js` se resuelven contra `location.href` en vez de apuntar a
@@ -29,20 +39,16 @@ dominio propio se pueden volver a poner absolutas.
 
 ## Pendientes, en orden
 
-1. **Pedir el registro DNS `A`** hacia la IP del VPS (algo tipo `mapas.newtral.es`). Lo
-   tiene que crear quien administre `newtral.es`, así que es lo que más va a tardar y
-   bloquea las fases 3 a 6. Miguel quedó en lanzar la petición el 29 de diciembre.
-2. **Seguir `deploy/README.md`** del paso 1 al 9, guiando a Miguel paso a paso por SSH.
-   Él ejecuta los comandos; no tengo acceso al servidor. Hechos: pasos 1 y 2.
-3. **Desactivar el workflow** `.github/workflows/daily.yml` desde la pestaña Actions, pero
-   solo después de dos o tres días con el VPS funcionando. Si se apaga antes y el VPS
-   falla, no actualiza nadie. Mientras los dos estén activos habrá commits duplicados de
-   datos: es molesto, no rompe nada.
-4. **Fases 2 a 6 de «Independencia total de GitHub»** (`deploy/README.md`): HTTPS,
-   repuntar los tres gráficos de Datawrapper al VPS, comprobar unos días, quitar el
-   `pull`/`push` de `actualizar.sh` y borrar el repositorio.
-5. **Decidir la copia de seguridad** antes de borrar nada. El repositorio es hoy la única
-   copia fuera del servidor del código y del histórico desde 2021.
+1. **Seguir `deploy/README.md`** por SSH: pasos 3, 4, 5, 6, saltando el 7 (Nginx), luego
+   10, 8 y 9 en ese orden. Él ejecuta los comandos; no tengo acceso al servidor. Hechos:
+   pasos 1 y 2. Antes del 3 quedó en crearse un usuario propio con `sudo` y cerrar
+   `PermitRootLogin`, para no seguir trabajando como root.
+2. **Conseguir el token de Datawrapper** (paso 6). Es el único fallo silencioso del
+   sistema: si falta, el script avisa y sigue, y los gráficos no se rompen al día
+   siguiente sino que se congelan a los 30 días, cuando caduca el plazo de republicación.
+3. **Comprobar dos o tres días** que el timer se dispara y que `gh-pages` se reescribe.
+4. **Nada más.** El dominio, Nginx y el corte con GitHub dejan de ser pendientes: pasan a
+   «Servir el mapa desde el VPS (más adelante)» en `deploy/README.md`.
 
 ## Datos que hacen falta y no tengo
 
