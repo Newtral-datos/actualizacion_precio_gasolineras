@@ -96,8 +96,17 @@ El proceso diario no necesita privilegios, así que no se ejecuta como root:
 
 ```bash
 sudo useradd --system --create-home --home-dir /opt/gasolineras --shell /bin/bash gasolineras
-sudo mkdir -p /var/www/mapa /var/lib/gasolineras/data
-sudo chown gasolineras:gasolineras /var/www/mapa /var/lib/gasolineras /var/lib/gasolineras/data
+sudo mkdir -p /var/lib/gasolineras/data
+sudo chown gasolineras:gasolineras /var/lib/gasolineras /var/lib/gasolineras/data
+```
+
+`/var/www/mapa` **no se crea aquí**: solo hace falta si montas Nginx (paso 7, opcional).
+El script comprueba si existe y, si no, se salta la copia local. Cuando llegue el día de
+servir desde el VPS, se crea entonces:
+
+```bash
+# Solo si vas a hacer el paso 7
+sudo mkdir -p /var/www/mapa && sudo chown gasolineras:gasolineras /var/www/mapa
 ```
 
 ## 4. Clave de despliegue para GitHub
@@ -157,6 +166,7 @@ sudo chmod 600 /etc/default/gasolineras
 
 
 ```bash
+sudo mkdir -p /var/www/mapa && sudo chown gasolineras:gasolineras /var/www/mapa
 sudo cp /opt/gasolineras/repo/deploy/nginx-mapa.conf /etc/nginx/sites-available/mapa
 sudo ln -sf /etc/nginx/sites-available/mapa /etc/nginx/sites-enabled/mapa
 sudo rm -f /etc/nginx/sites-enabled/default   # quita la página de bienvenida
