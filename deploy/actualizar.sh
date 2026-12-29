@@ -57,11 +57,13 @@ install -m 644 data/stats.json "$WEB/stats.json"
 install -m 644 index.html styles.css app.js "$WEB/"
 
 # run.py deja un .xlsx por día en data/; conservamos solo los 7 últimos.
-find data -name 'estaciones_carburantes_*.xlsx' -type f -printf '%T@ %p\n' \
+# -L porque data/ es un enlace a /var/lib/gasolineras/data y find, por defecto, no
+# entra en los enlaces simbólicos que recibe como punto de partida.
+find -L data -name 'estaciones_carburantes_*.xlsx' -type f -printf '%T@ %p\n' \
   | sort -rn | tail -n +8 | cut -d' ' -f2- | xargs -r rm -f
 
 # ---------- 5. Datawrapper ----------
-# El token se inyecta desde /etc/gasolineras.env (ver deploy/README.md).
+# El token se inyecta desde /etc/default/gasolineras (ver deploy/README.md).
 if [ -n "${DATAWRAPPER_TOKEN_GASOLINERAS:-}" ]; then
   log "Republicando los gráficos de Datawrapper…"
   "$VENV/bin/python" publicar_datawrapper.py

@@ -35,12 +35,20 @@ Piezas de este directorio:
 | `gasolineras.timer` | `/etc/systemd/system/gasolineras.timer` |
 | `nginx-mapa.conf` | `/etc/nginx/sites-available/mapa` |
 
-Rutas que se crean:
+Rutas que se crean, siguiendo la convención de Debian (el FHS): la aplicación en `/opt`,
+los datos que cambian en `/var`, la configuración en `/etc`.
 
-- `/opt/gasolineras/repo` — el repositorio
-- `/opt/gasolineras/venv` — el entorno virtual de Python
-- `/var/www/mapa` — lo que sirve Nginx
-- `/etc/gasolineras.env` — el token de Datawrapper
+| Ruta | Qué es | Por qué ahí |
+|---|---|---|
+| `/opt/gasolineras/repo` | El repositorio | `/opt` es para una aplicación de terceros autocontenida |
+| `/opt/gasolineras/venv` | El entorno virtual de Python | Parte de la misma aplicación |
+| `/var/lib/gasolineras/data` | Descargas del Ministerio, MBTiles, `stats.json` | Datos variables y regenerables. `data/` dentro del repositorio es un enlace a esta carpeta |
+| `/var/www/mapa` | Lo que sirve Nginx | Donde los paquetes de Nginx y Apache esperan encontrar las webs |
+| `/etc/default/gasolineras` | El token de Datawrapper | Donde Debian guarda las variables de entorno de un servicio |
+
+Nginx no sirve el repositorio directamente: los ficheros se copian a `/var/www/mapa` al
+final del script. Así la publicación es atómica (un fallo a media ejecución deja el mapa
+anterior intacto) y el directorio `.git` no queda expuesto por HTTP.
 
 ## 1. Paquetes del sistema
 
@@ -79,8 +87,8 @@ El proceso diario no necesita privilegios, así que no se ejecuta como root:
 
 ```bash
 sudo useradd --system --create-home --home-dir /opt/gasolineras --shell /bin/bash gasolineras
-sudo mkdir -p /var/www/mapa
-sudo chown gasolineras:gasolineras /var/www/mapa
+sudo mkdir -p /var/www/mapa /var/lib/gasolineras/data
+sudo chown gasolineras:gasolineras /var/www/mapa /var/lib/gasolineras /var/lib/gasolineras/data
 ```
 
 ## 4. Clave de despliegue para GitHub
@@ -111,6 +119,10 @@ authenticated...`.
 ```bash
 sudo -u gasolineras git clone git@github.com:Newtral-datos/actualizacion_precio_gasolineras.git \
   /opt/gasolineras/repo
+# data/ está en .gitignore, así que apuntarlo a /var/lib no interfiere con git:
+# run.py sigue escribiendo en "data/" sin enterarse de que es un enlace.
+sudo -u gasolineras ln -sfn /var/lib/gasolineras/data /opt/gasolineras/repo/data
+
 sudo -u gasolineras python3 -m venv /opt/gasolineras/venv
 sudo -u gasolineras /opt/gasolineras/venv/bin/pip install -r /opt/gasolineras/repo/requirements.txt
 
@@ -124,8 +136,8 @@ sudo -u gasolineras git -C /opt/gasolineras/repo config user.email "datos@newtra
 El mismo valor que tenía el secret `DATAWRAPPER_TOKEN_GASOLINERAS` en GitHub:
 
 ```bash
-printf 'DATAWRAPPER_TOKEN_GASOLINERAS=%s\n' 'PEGA_AQUI_EL_TOKEN' | sudo tee /etc/gasolineras.env > /dev/null
-sudo chmod 600 /etc/gasolineras.env
+printf 'DATAWRAPPER_TOKEN_GASOLINERAS=%s\n' 'PEGA_AQUI_EL_TOKEN' | sudo tee /etc/default/gasolineras > /dev/null
+sudo chmod 600 /etc/default/gasolineras
 ```
 
 ## 7. Nginx
@@ -203,7 +215,7 @@ dominio.
 | Ver la última ejecución | `journalctl -u gasolineras.service -n 50` |
 | Ver si el timer está activo | `systemctl list-timers gasolineras.timer` |
 | Ejecutar ahora | `sudo systemctl start gasolineras.service` |
-| Espacio ocupado | `du -sh /opt/gasolineras /var/www/mapa` |
+| Espacio ocupado | `du -sh /opt/gasolineras /var/lib/gasolineras /var/www/mapa` |
 | Errores de Nginx | `tail -f /var/log/nginx/mapa.error.log` |
 
 El script conserva solo los siete últimos `.xlsx` de `data/`; el resto se borra en cada

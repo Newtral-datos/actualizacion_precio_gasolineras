@@ -10,9 +10,10 @@ User=gasolineras
 Group=gasolineras
 WorkingDirectory=/opt/gasolineras/repo
 
-# Token de Datawrapper. "-" al principio: si el archivo no existe, el servicio
-# arranca igual y el script simplemente se salta la republicación.
-EnvironmentFile=-/etc/gasolineras.env
+# Token de Datawrapper. /etc/default/<servicio> es donde Debian guarda las
+# variables de entorno de un servicio. "-" al principio: si el archivo no existe,
+# el servicio arranca igual y el script simplemente se salta la republicación.
+EnvironmentFile=-/etc/default/gasolineras
 
 ExecStart=/opt/gasolineras/repo/deploy/actualizar.sh
 
