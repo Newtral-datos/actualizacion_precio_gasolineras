@@ -182,6 +182,24 @@ sudo systemctl start gasolineras.service
 journalctl -u gasolineras.service -f
 ```
 
+### Privilegios
+
+La instalación (pasos 1 a 7) necesita root: instalar paquetes, crear el usuario y
+escribir en `/etc`. La ejecución diaria, en cambio, no necesita ninguno. El service
+arranca como `gasolineras` y además lleva restricciones que aplica el kernel: el
+sistema de archivos queda en solo lectura salvo `/opt/gasolineras`,
+`/var/lib/gasolineras` y `/var/www/mapa`, sin acceso a `/home` ni `/root`, con `/tmp`
+propio y sin poder escalar privilegios.
+
+Para verlas aplicadas:
+
+```bash
+systemd-analyze security gasolineras.service
+```
+
+Si algún día el script falla con `Read-only file system`, es que necesita escribir en
+una ruta nueva: hay que añadirla a `ReadWritePaths` en lugar de quitar `ProtectSystem`.
+
 ## 10. Apagar GitHub Actions
 
 Una vez el VPS funcione dos o tres días seguidos, para que no se dupliquen los commits:

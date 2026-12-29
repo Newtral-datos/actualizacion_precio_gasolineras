@@ -20,5 +20,33 @@ ExecStart=/opt/gasolineras/repo/deploy/actualizar.sh
 # La API del Ministerio es lenta; damos margen de sobra antes de abortar.
 TimeoutStartSec=30min
 
+# ---------- Restricciones ----------
+# El proceso descarga ficheros de internet y los procesa, así que se le quita todo
+# lo que no necesita. Esto lo aplica el kernel: el script no puede saltárselo.
+
+# No puede obtener más privilegios de los que arranca, ni siquiera ejecutando un
+# binario con setuid.
+NoNewPrivileges=true
+
+# Todo el sistema de archivos en solo lectura salvo las tres rutas de abajo.
+ProtectSystem=strict
+ReadWritePaths=/opt/gasolineras /var/lib/gasolineras /var/www/mapa
+
+# Sin acceso a /home ni a /root: los datos de los usuarios no le incumben.
+ProtectHome=true
+
+# /tmp propio, que desaparece al terminar. Tippecanoe y pmtiles lo usan para sus
+# temporales y así no los comparten con nadie.
+PrivateTmp=true
+
+# No puede tocar parámetros del kernel, cgroups ni cargar módulos.
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+# Solo necesita red IP normal para hablar con el Ministerio, GitHub y Datawrapper.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
 [Install]
 WantedBy=multi-user.target
