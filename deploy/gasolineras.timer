@@ -1,0 +1,14 @@
+[Unit]
+Description=Lanza la actualización diaria de precios de carburantes
+
+[Timer]
+# Todos los días a las 07:00 hora de Madrid (el workflow usaba 05:00 UTC).
+OnCalendar=*-*-* 07:00:00
+Persistent=true
+
+# Espera hasta 10 minutos al azar para no pedirle los datos al Ministerio
+# exactamente a la misma hora que todo el mundo.
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

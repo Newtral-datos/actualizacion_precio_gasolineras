@@ -1,6 +1,8 @@
 /* Configuración */
-const PMTILES_URL = "https://Newtral-datos.github.io/actualizacion_precio_gasolineras/estaciones.pmtiles";
-const STATS_URL   = "https://Newtral-datos.github.io/actualizacion_precio_gasolineras/stats.json";
+// Rutas relativas: el frontend se sirve desde el mismo sitio que los datos, tanto en el
+// VPS (/var/www/mapa) como en gh-pages. Con dominio propio se pueden poner absolutas.
+const PMTILES_URL = new URL("estaciones.pmtiles", location.href).href;
+const STATS_URL   = new URL("stats.json", location.href).href;
 
 const INITIAL_CENTER = [-3.7, 40.3];
 const INITIAL_ZOOM   = 5;

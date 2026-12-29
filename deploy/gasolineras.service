@@ -1,0 +1,23 @@
+[Unit]
+Description=Actualiza los precios de carburantes y publica el mapa
+Documentation=https://github.com/Newtral-datos/actualizacion_precio_gasolineras
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gasolineras
+Group=gasolineras
+WorkingDirectory=/opt/gasolineras/repo
+
+# Token de Datawrapper. "-" al principio: si el archivo no existe, el servicio
+# arranca igual y el script simplemente se salta la republicación.
+EnvironmentFile=-/etc/gasolineras.env
+
+ExecStart=/opt/gasolineras/repo/deploy/actualizar.sh
+
+# La API del Ministerio es lenta; damos margen de sobra antes de abortar.
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target
