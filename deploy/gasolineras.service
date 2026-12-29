@@ -28,9 +28,11 @@ TimeoutStartSec=30min
 # binario con setuid.
 NoNewPrivileges=true
 
-# Todo el sistema de archivos en solo lectura salvo las tres rutas de abajo.
+# Todo el sistema de archivos en solo lectura salvo las rutas de abajo. El "-" de
+# /var/www/mapa la marca como opcional: solo existe si se ha montado Nginx (paso 7).
+# Sin el guion, systemd aborta con 226/NAMESPACE cuando la carpeta no está.
 ProtectSystem=strict
-ReadWritePaths=/opt/gasolineras /var/lib/gasolineras /var/www/mapa
+ReadWritePaths=/opt/gasolineras /var/lib/gasolineras -/var/www/mapa
 
 # Sin acceso a /home ni a /root: los datos de los usuarios no le incumben.
 ProtectHome=true
