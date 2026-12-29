@@ -56,6 +56,13 @@ log "Copiando el frontend y stats.json…"
 install -m 644 data/stats.json "$WEB/stats.json"
 install -m 644 index.html styles.css app.js "$WEB/"
 
+# Los CSV y los metadatos que leen los gráficos de Datawrapper. Se publican aquí
+# para que puedan dejar de descargarlos de raw.githubusercontent.com.
+log "Publicando los datos de Datawrapper en $WEB/datos/…"
+install -d -m 755 "$WEB/datos"
+install -m 644 datos_mapa/*.csv datos_mapa/*.json \
+               datos_grafico/*.csv datos_grafico/*.json "$WEB/datos/"
+
 # run.py deja un .xlsx por día en data/; conservamos solo los 7 últimos.
 # -L porque data/ es un enlace a /var/lib/gasolineras/data y find, por defecto, no
 # entra en los enlaces simbólicos que recibe como punto de partida.

@@ -206,6 +206,38 @@ Una vez el VPS funcione dos o tres días seguidos, para que no se dupliquen los 
 repositorio → **Actions** → *Build and Publish PMTiles + Site* → menú `···` →
 **Disable workflow**. El archivo se queda en el repositorio por si hay que volver atrás.
 
+## Independencia total de GitHub
+
+El objetivo es que el repositorio de GitHub se pueda borrar. Hoy no se puede: los tres
+gráficos de Datawrapper descargan sus CSV de
+`raw.githubusercontent.com/.../main/datos_mapa/...`, y `actualizar.sh` hace `pull` y
+`push` contra `main`. El orden importa, porque cada fase quita una dependencia:
+
+1. **Despliegue completo** (pasos 1 a 9). GitHub sigue siendo la fuente de los gráficos.
+2. **Dominio y HTTPS** (sección siguiente). Requisito previo: Datawrapper tiene que
+   descargar los datos de una URL estable; una IP sin HTTPS no lo es.
+3. **Repuntar los tres gráficos.** En Datawrapper, cada gráfico → *Add data* → *Link
+   external dataset*, cambiando la URL de GitHub por la del VPS:
+
+   | Gráfico | URL nueva |
+   |---|---|
+   | `DrrRr` evolución | `https://mapas.newtral.es/datos/evolucion_precios.csv` |
+   | `ypEyM` gasolina | `https://mapas.newtral.es/datos/gasolina.csv` |
+   | `2dQMs` diésel | `https://mapas.newtral.es/datos/gasoleo.csv` |
+
+   Los metadatos van en la misma carpeta (`metadata_evolucion.json`,
+   `metadata_gasolina.json`, `metadata_gasoleo.json`).
+4. **Comprobar durante unos días** que los gráficos se actualizan tirando del VPS, con el
+   repositorio todavía en pie por si hay que volver atrás.
+5. **Quitar el `git pull` y el `git push`** de `actualizar.sh`.
+6. **Borrar el repositorio**, y solo entonces.
+
+Antes del paso 6 hay que resolver una cosa: el repositorio es la única copia del código y
+del histórico de precios desde 2021 que vive fuera del servidor. Sin él, el `git` local de
+`/opt/gasolineras/repo` conserva el historial, pero un fallo del disco se lo lleva todo.
+Conviene una copia periódica de `/opt/gasolineras/repo` y `/var/lib/gasolineras` fuera del
+VPS, o dejar el repositorio en privado en vez de borrarlo.
+
 ## Dominio y HTTPS
 
 Mientras solo haya IP, el mapa se sirve por `http://` y **no se puede embeber en una

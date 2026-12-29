@@ -11,9 +11,16 @@ servirse desde un VPS, que además se encarga de la actualización diaria comple
 de GitHub Actions. Los ficheros del VPS ya están escritos en `deploy/`, pero **todavía no
 se ha tocado nada en el servidor**.
 
-El reparto acordado con Miguel: el VPS lo hace todo por cron (systemd timer), Actions se
-apaga al final. Datawrapper sigue leyendo los CSV por URL desde `main`, así que el VPS
-necesita permiso de escritura en el repositorio.
+El objetivo que fijó Miguel el 29 de diciembre es **independencia total: borrar el
+repositorio de GitHub** y que todo viva en el VPS. Eso es más que apagar Actions, porque
+los tres gráficos de Datawrapper descargan sus CSV de `raw.githubusercontent.com`
+(`README.md:68`) y `actualizar.sh` hace `pull` y `push` contra `main`. El orden de fases
+está en la sección «Independencia total de GitHub» de `deploy/README.md`; la clave es que
+**el dominio con HTTPS pasa a ser requisito previo**, no un extra: Datawrapper necesita
+una URL estable de la que descargar, y `http://IP` no lo es.
+
+Mientras tanto el VPS sigue necesitando permiso de escritura en el repositorio, porque
+hasta la fase 5 los gráficos siguen leyendo de `main`.
 
 Ya hecho: los datos hasta el 29 de diciembre y `deploy/` están en `main`, y las dos URL
 del principio de `app.js` se resuelven contra `location.href` en vez de apuntar a
@@ -22,22 +29,27 @@ dominio propio se pueden volver a poner absolutas.
 
 ## Pendientes, en orden
 
-1. **Paso 0 del despliegue**: falta la salida de los comandos de diagnóstico del VPS
-   (distribución, usuario, si el puerto 80 está libre). Sin eso los comandos de
-   instalación son una suposición: `deploy/README.md` asume Ubuntu/Debian con `apt`.
+1. **Pedir el registro DNS `A`** hacia la IP del VPS (algo tipo `mapas.newtral.es`). Lo
+   tiene que crear quien administre `newtral.es`, así que es lo que más va a tardar y
+   bloquea las fases 3 a 6. Miguel quedó en lanzar la petición el 29 de diciembre.
 2. **Seguir `deploy/README.md`** del paso 1 al 9, guiando a Miguel paso a paso por SSH.
-   Él ejecuta los comandos; no tengo acceso al servidor.
+   Él ejecuta los comandos; no tengo acceso al servidor. Hechos: pasos 1 y 2.
 3. **Desactivar el workflow** `.github/workflows/daily.yml` desde la pestaña Actions, pero
    solo después de dos o tres días con el VPS funcionando. Si se apaga antes y el VPS
    falla, no actualiza nadie. Mientras los dos estén activos habrá commits duplicados de
    datos: es molesto, no rompe nada.
-4. **Dominio y HTTPS**: pendiente de que alguien cree un registro DNS `A` hacia el VPS
-   (se habló de algo tipo `mapas.newtral.es`). Hasta entonces el mapa se sirve por
-   `http://IP` y **no se puede embeber en un artículo `https://`**: contenido mixto.
+4. **Fases 2 a 6 de «Independencia total de GitHub»** (`deploy/README.md`): HTTPS,
+   repuntar los tres gráficos de Datawrapper al VPS, comprobar unos días, quitar el
+   `pull`/`push` de `actualizar.sh` y borrar el repositorio.
+5. **Decidir la copia de seguridad** antes de borrar nada. El repositorio es hoy la única
+   copia fuera del servidor del código y del histórico desde 2021.
 
 ## Datos que hacen falta y no tengo
 
-- La IP del VPS, su distribución y si Miguel entra como root.
+- La IP del VPS. Ya sé que es **Debian 12 (bookworm) amd64, con `bookworm-backports`
+  habilitado** (de ahí salió `tippecanoe`) y que Miguel entraba como root; el 29 de
+  diciembre se le pasaron los comandos para crear un usuario propio con `sudo` y cerrar
+  `PermitRootLogin`.
 - El token de Datawrapper. El que está en el secret `DATAWRAPPER_TOKEN_GASOLINERAS` de
   GitHub **no se puede volver a leer**; si no lo tiene apuntado, hay que generar uno nuevo
   en Datawrapper con los permisos `chart:read`, `chart:write` y `theme:read`.
